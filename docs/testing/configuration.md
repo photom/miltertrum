@@ -17,6 +17,7 @@ Scenarios for configuration validation, address parsing, and the serde file form
 | CFG-009 | unit | `reuse_port` true on a platform without `SO_REUSEPORT` (skipped where it is supported) | it is validated | `Unsupported` naming `reuse_port` | [configuration: Validation rules](../reference/configuration.md#validation-rules) |
 | CFG-010 | integration | An invalid configuration and a leased test port | `build()` is called | an error is returned, and the port can still be bound by the test, so no socket was opened | [api: Server](https://photom.github.io/miltertrum/miltertrum/struct.Server.html) |
 | CFG-028 | unit | `0.0.0.0:8891` and `[::]:8891` with `ipv6_only` false, the same with `127.0.0.1:8891`, and both with `ipv6_only` true | each is validated | the first two fail with `Inconsistent` naming `ipv6_only`; with `ipv6_only` true they are valid, and so is `[::1]:8891` next to `127.0.0.1:8891` | [configuration: Validation rules](../reference/configuration.md#validation-rules) |
+| CFG-029 | unit | `reuse_port` false; `0.0.0.0:8891` next to `127.0.0.1:8891`, and `[::]:8891` next to `[::1]:8891` with `ipv6_only` false and true, each in both orders | each is validated | `Inconsistent` naming `bind_addresses`; the same pairs are valid with two different ports or with `reuse_port` true, and so are two addresses without a wildcard, `127.0.0.1:8891` next to `127.0.0.2:8891` and `[::1]:8891` next to `[fe80::1%2]:8891` | [configuration: Validation rules](../reference/configuration.md#validation-rules) |
 
 ## Address parsing
 

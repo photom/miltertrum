@@ -30,7 +30,8 @@ const REUSE_PORT_SUPPORTED: bool = cfg!(any(
 impl ServerConfig {
     /// Checks the configuration against the [validation rules]: every value
     /// in its range, `bind_addresses` not empty and without duplicates, no
-    /// IPv4 address next to a dual-stack `[::]` on its port, `max_memory`
+    /// IPv4 address next to a dual-stack `[::]` on its port, no wildcard
+    /// address next to another one of its family on its port, `max_memory`
     /// large enough, and `reuse_port` only where the platform supports it.
     ///
     /// The server runs the same checks when it is built and on every reload.
@@ -43,6 +44,7 @@ impl ServerConfig {
         self.check_ranges()?;
         self.check_duplicates()?;
         self.check_dual_stack()?;
+        self.check_wildcards()?;
         self.check_limits()?;
         self.check_platform()
     }
@@ -171,6 +173,35 @@ impl ServerConfig {
                         detail: format!(
                             "{v6} also receives IPv4 connections while ipv6_only is false, \
                              so {v4} cannot bind; set ipv6_only to true or remove {v4}"
+                        ),
+                    });
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// A listener on `0.0.0.0` or `[::]` takes the connections for every
+    /// address of its family on its port. Without `SO_REUSEPORT`, Linux
+    /// refuses a second listener on one of these addresses.
+    fn check_wildcards(&self) -> Result<(), ConfigError> {
+        if self.socket_options.reuse_port {
+            return Ok(());
+        }
+        for wildcard in &self.bind_addresses {
+            if !wildcard.ip().is_unspecified() {
+                continue;
+            }
+            for other in &self.bind_addresses {
+                if other != wildcard
+                    && other.is_ipv4() == wildcard.is_ipv4()
+                    && other.port() == wildcard.port()
+                {
+                    return Err(ConfigError::Inconsistent {
+                        rule: "bind_addresses",
+                        detail: format!(
+                            "{wildcard} already receives the connections for {other}, \
+                             so only one of them can bind; remove one of the two"
                         ),
                     });
                 }
