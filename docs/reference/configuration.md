@@ -204,11 +204,12 @@ The same rules run at startup and on every reload, and `ServerConfig::validate()
 4. If `max_memory` is set, it is at least `per_connection_buffer`.
 5. If `reuse_port` is true, the platform supports `SO_REUSEPORT`.
 6. If `ipv6_only` is false, `bind_addresses` does not hold `[::]` and an IPv4 address on the same port. A dual-stack `[::]` listener already receives the IPv4 connections on its port, so the second bind fails on Linux and behaves differently on other systems. Set `ipv6_only` to true to listen on both, or keep only `[::]`.
+7. If `reuse_port` is false, `bind_addresses` does not hold a wildcard address, `0.0.0.0` or `[::]`, and another address of the same family on the same port. The wildcard listener already receives the connections for that address. Linux therefore refuses the second bind, whichever of the two comes first and whatever `ipv6_only` is. Remove the other address, or replace the wildcard with the addresses to listen on.
 
 On reload only:
 
-7. The new configuration must leave at least one listener (see [hot-reload.md](hot-reload.md)).
-8. No `restart` setting differs from the running configuration. Otherwise the reload fails with `RestartRequired`, which names each one that does.
+8. The new configuration must leave at least one listener (see [hot-reload.md](hot-reload.md)).
+9. No `restart` setting differs from the running configuration. Otherwise the reload fails with `RestartRequired`, which names each one that does.
 
 ## File format (serde feature)
 

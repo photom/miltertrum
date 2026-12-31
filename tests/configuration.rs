@@ -242,6 +242,60 @@ fn cfg_028_rejects_dual_stack_wildcard_next_to_ipv4_on_the_same_port() {
 }
 
 #[test]
+fn cfg_029_rejects_a_wildcard_next_to_another_address_of_its_family() {
+    let mut config = valid();
+
+    for (pair, ipv6_only) in [
+        (["0.0.0.0:8891", "127.0.0.1:8891"], false),
+        (["127.0.0.1:8891", "0.0.0.0:8891"], false),
+        (["[::]:8891", "[::1]:8891"], false),
+        (["[::1]:8891", "[::]:8891"], false),
+        (["[::]:8891", "[::1]:8891"], true),
+        (["[::1]:8891", "[::]:8891"], true),
+    ] {
+        config.socket_options.ipv6_only = ipv6_only;
+        config.bind_addresses = addresses(&pair);
+        assert!(
+            matches!(
+                config.validate(),
+                Err(ConfigError::Inconsistent {
+                    rule: "bind_addresses",
+                    ..
+                })
+            ),
+            "{pair:?} with ipv6_only {ipv6_only}"
+        );
+    }
+}
+
+#[test]
+fn cfg_029_accepts_a_wildcard_with_another_port_or_reuse_port() {
+    let mut config = valid();
+
+    for pair in [
+        ["0.0.0.0:8891", "127.0.0.1:8892"],
+        ["[::]:8891", "[::1]:8892"],
+        ["127.0.0.1:8891", "127.0.0.2:8891"],
+        ["[::1]:8891", "[fe80::1%2]:8891"],
+    ] {
+        config.bind_addresses = addresses(&pair);
+        assert_eq!(config.validate(), Ok(()), "{pair:?}");
+    }
+
+    // Elsewhere `reuse_port` may be unsupported, which is CFG-009.
+    if cfg!(any(target_os = "linux", target_os = "macos")) {
+        config.socket_options.reuse_port = true;
+        for pair in [
+            ["0.0.0.0:8891", "127.0.0.1:8891"],
+            ["[::]:8891", "[::1]:8891"],
+        ] {
+            config.bind_addresses = addresses(&pair);
+            assert_eq!(config.validate(), Ok(()), "{pair:?} with reuse_port true");
+        }
+    }
+}
+
+#[test]
 fn cfg_009_rejects_reuse_port_where_the_platform_lacks_it() {
     if cfg!(any(
         target_os = "linux",
